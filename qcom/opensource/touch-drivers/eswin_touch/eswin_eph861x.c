@@ -2047,10 +2047,10 @@ static void eph_panel_notifier_callback(enum panel_event_notifier_tag tag,
 	case DRM_PANEL_EVENT_UNBLANK:
 
         if (notification->notif_data.early_trigger) {
-			ts_debug("resume notification pre commit\n");
-		} else {
 			flush_workqueue(ephdata->power_wq);
 			queue_work(ephdata->power_wq, &ephdata->resume_work);
+		} else {
+			ts_debug("resume notification post commit\n");
         }
 		break;
 
