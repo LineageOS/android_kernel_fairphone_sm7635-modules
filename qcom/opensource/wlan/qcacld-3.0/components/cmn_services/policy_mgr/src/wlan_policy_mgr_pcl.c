@@ -1239,6 +1239,8 @@ policy_mgr_modify_sap_pcl_filter_mcc(struct wlan_objmgr_psoc *psoc,
 {
 	uint32_t i, pcl_len = 0;
 	struct policy_mgr_psoc_priv_obj *pm_ctx;
+	uint8_t mcc_to_scc_switch;
+	bool is_dbs;
 
 	if (mode == PM_LL_LT_SAP_MODE)
 		return QDF_STATUS_SUCCESS;
@@ -1259,8 +1261,17 @@ policy_mgr_modify_sap_pcl_filter_mcc(struct wlan_objmgr_psoc *psoc,
 		return QDF_STATUS_SUCCESS;
 	}
 
+	policy_mgr_get_mcc_scc_switch(psoc, &mcc_to_scc_switch);
+	is_dbs = policy_mgr_is_hw_dbs_capable(psoc);
+
 	for (i = 0; i < *pcl_len_org; i++) {
-		if (policy_mgr_channel_mcc_with_non_sap(psoc, pcl_list_org[i]))
+		/**
+		 * for non-dbs and cc_mode as QDF_MCC_TO_SCC_WITH_PREFERRED_BAND
+		 * do not skip MCC channel
+		 */
+		if (!(!is_dbs && mcc_to_scc_switch ==
+				QDF_MCC_TO_SCC_WITH_PREFERRED_BAND) &&
+		    policy_mgr_channel_mcc_with_non_sap(psoc, pcl_list_org[i]))
 			continue;
 
 		pcl_list_org[pcl_len] = pcl_list_org[i];
