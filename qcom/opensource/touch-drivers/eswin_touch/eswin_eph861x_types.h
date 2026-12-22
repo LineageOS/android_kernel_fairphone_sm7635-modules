@@ -263,8 +263,8 @@ struct eph_data
 
     /* suspend/resume will be defered to a workqueue */
     struct workqueue_struct *power_wq;
-    struct work_struct resume_work;
-    struct work_struct suspend_work;
+    struct work_struct power_work;
+    bool panel_on;
 // #elif defined(CONFIG_BOARD_CLOUDRIPPER)
 //     bool is_panel_lp_mode;
 //     struct drm_connector *connector;

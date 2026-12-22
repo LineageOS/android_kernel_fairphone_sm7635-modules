@@ -2001,11 +2001,8 @@ static int eph_dev_enter_normal_mode(struct eph_data *ephdata);
 #endif
 
 #if defined(CONFIG_DRM)
-static void eph_suspend_work(struct work_struct *work)
+static void eph_power_suspend(struct eph_data *ephdata)
 {
-	struct eph_data *ephdata =
-		container_of(work, struct eph_data, suspend_work);
-
 	// disable heartbeat
 	eph_heartbeat_stop(ephdata);
 	eph_dev_enter_lp_mode(ephdata);
@@ -2017,15 +2014,23 @@ static void eph_suspend_work(struct work_struct *work)
 	ephdata->last_brightness = brightness;*/
 }
 
-static void eph_resume_work(struct work_struct *work)
+static void eph_power_resume(struct eph_data *ephdata)
 {
-	struct eph_data *ephdata =
-		container_of(work, struct eph_data, resume_work);
-
 	eph_dev_enter_normal_mode(ephdata);
 	// heartbeat work is needed
 	eph_heartbeat_start(ephdata);
 	// schedule_work(&ephdata->force_baseline_work);
+}
+
+static void eph_power_work(struct work_struct *work)
+{
+	struct eph_data *ephdata =
+		container_of(work, struct eph_data, power_work);
+
+	if (READ_ONCE(ephdata->panel_on))
+		eph_power_resume(ephdata);
+	else
+		eph_power_suspend(ephdata);
 }
 
 static void eph_panel_notifier_callback(enum panel_event_notifier_tag tag,
@@ -2047,8 +2052,8 @@ static void eph_panel_notifier_callback(enum panel_event_notifier_tag tag,
 	case DRM_PANEL_EVENT_UNBLANK:
 
         if (notification->notif_data.early_trigger) {
-			flush_workqueue(ephdata->power_wq);
-			queue_work(ephdata->power_wq, &ephdata->resume_work);
+			WRITE_ONCE(ephdata->panel_on, true);
+			queue_work(ephdata->power_wq, &ephdata->power_work);
 		} else {
 			ts_debug("resume notification post commit\n");
         }
@@ -2058,8 +2063,8 @@ static void eph_panel_notifier_callback(enum panel_event_notifier_tag tag,
 	case DRM_PANEL_EVENT_BLANK_LP:
 
 		if (notification->notif_data.early_trigger) {
-			flush_workqueue(ephdata->power_wq);
-			queue_work(ephdata->power_wq, &ephdata->suspend_work);
+			WRITE_ONCE(ephdata->panel_on, false);
+			queue_work(ephdata->power_wq, &ephdata->power_work);
         } else {
 			ts_debug("suspend notification post commit\n");
 		}
@@ -2716,8 +2721,7 @@ static int eph_probe(struct comms_device *commsdevice, const struct comms_device
 	    goto err_free_irq;
     }
 
-    INIT_WORK(&ephdata->resume_work, eph_resume_work);
-    INIT_WORK(&ephdata->suspend_work, eph_suspend_work);
+    INIT_WORK(&ephdata->power_work, eph_power_work);
 
     eph_register_for_panel_events(node, ephdata);
     // ephdata->notifier.notifier_call = eph_notifier_callback;
