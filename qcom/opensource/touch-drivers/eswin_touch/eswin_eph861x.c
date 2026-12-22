@@ -1944,6 +1944,7 @@ static int eph_heartbeat_start(struct eph_data *ephdata)
 	    return ret;
     }
     atomic_set(&ephdata->heartbeat_state, 1);
+    ephdata->ic_fe_cnt = -1;
     schedule_delayed_work(&ephdata->heartbeat_work, msecs_to_jiffies(5000));
     return ret;
 }
