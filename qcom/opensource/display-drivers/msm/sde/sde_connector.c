@@ -124,47 +124,6 @@ static void sde_dimming_bl_notify(struct sde_connector *conn, struct dsi_backlig
 	msm_mode_object_event_notify(&conn->base.base, conn->base.dev, &event, (u8 *)&bl_info);
 }
 
-#if defined(CONFIG_ARCH_FPSPRING)
-static struct kobject *backlight_kobj = NULL;
-
-static bool disable_bl_mapping_flag = false;
-
-static unsigned int global_bl_lvl = 0;
-
-static unsigned int global_brightness = 0;
-
-static ssize_t disable_bl_mapping_show(struct kobject *kobj,
-				struct kobj_attribute *attr, char *buf)
-{
-
-	return sprintf(buf, "flag = %d, bl_lvl = %d, brightness = %d\n",
-			disable_bl_mapping_flag, global_bl_lvl, global_brightness);
-}
-
-static ssize_t disable_bl_mapping_store(struct kobject *kobj, struct kobj_attribute *attr,
-					const char *buf, size_t count)
-{
-	unsigned int input_value = 0;
-
-	if (kstrtouint(buf, 10, &input_value))
-		return -EINVAL;
-	if(input_value){
-		disable_bl_mapping_flag = true;
-	} else {
-		disable_bl_mapping_flag = false;
-	}
-
-	return count;
-}
-
-static struct kobj_attribute disable_bl_mapping_attrs[] =
-{
-	__ATTR(disable_bl_mapping, S_IRUGO|S_IWUSR|S_IWGRP, disable_bl_mapping_show,
-			disable_bl_mapping_store),
-
-};
-#endif
-
 static int sde_backlight_device_update_status(struct backlight_device *bd)
 {
 	int brightness;
@@ -195,36 +154,10 @@ static int sde_backlight_device_update_status(struct backlight_device *bd)
 		brightness = c_conn->thermal_max_brightness;
 
 	display->panel->bl_config.brightness = brightness;
-#if defined(CONFIG_ARCH_FPSPRING)
-	if (!strcmp(display->display_type, "primary") && !disable_bl_mapping_flag){
-		if(brightness <= 0){
-			bl_lvl = 0;
-		} else if(brightness >= 1 && brightness <= 2048){
-			//bl_lvl = (int)(1.713 * brightness + 7);
-			bl_lvl = brightness + 7 + mult_frac(brightness, 713, 1000);
-		} else if(brightness > 2048 && brightness < 4095){
-			//bl_lvl = (int)(0.281 * brightness + 2940);
-			bl_lvl = mult_frac(brightness, 281, 1000) + 2940;
-		} else {
-			bl_lvl = 4094;
-		}
-
-		if(bl_lvl > display->panel->bl_config.bl_max_level)	{
-			bl_lvl = display->panel->bl_config.bl_max_level;
-		}
-	} else {
-		bl_lvl = mult_frac(brightness, display->panel->bl_config.bl_max_level,
-				display->panel->bl_config.brightness_max_level);
-	}
-	global_bl_lvl = bl_lvl;
-	global_brightness = brightness;
-#elif
-
 	/* map UI brightness into driver backlight level with rounding */
 	bl_lvl = mult_frac(brightness, display->panel->bl_config.bl_max_level,
 			display->panel->bl_config.brightness_max_level);
-#endif
-	SDE_DEBUG("backlight [%s] bl_lvl = %d brightness = %d \n",__func__,bl_lvl,brightness);
+
 	if (!bl_lvl && brightness)
 		bl_lvl = 1;
 
@@ -1299,11 +1232,6 @@ void sde_connector_destroy(struct drm_connector *connector)
 		SDE_ERROR("invalid connector\n");
 		return;
 	}
-
-#if defined(CONFIG_ARCH_FPSPRING)
-	sysfs_remove_file(backlight_kobj, &disable_bl_mapping_attrs[0].attr);
-	kobject_put(backlight_kobj);
-#endif
 
 	c_conn = to_sde_connector(connector);
 
@@ -3580,18 +3508,6 @@ struct drm_connector *sde_connector_init(struct drm_device *dev,
 
 	INIT_DELAYED_WORK(&c_conn->status_work,
 			sde_connector_check_status_work);
-
-#if defined(CONFIG_ARCH_FPSPRING)
-	if(backlight_kobj == NULL){
-		backlight_kobj = kobject_create_and_add("driver_backlight", NULL);
-		if(backlight_kobj != NULL) {
-			rc = sysfs_create_file(backlight_kobj, &disable_bl_mapping_attrs[0].attr);
-			if(rc) {
-				DSI_ERR("failed to create file, rc=%d\n", rc);
-			}
-		}
-	}
-#endif
 
 	return &c_conn->base;
 
