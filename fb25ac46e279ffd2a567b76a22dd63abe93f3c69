@@ -1,0 +1,21 @@
+{
+  "comments": [
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "f7d73030_c0dc4ad4",
+        "filename": "/PATCHSET_LEVEL",
+        "patchSetId": 1
+      },
+      "lineNbr": 0,
+      "author": {
+        "id": 29415
+      },
+      "writtenOn": "2026-12-23T20:09:09Z",
+      "side": 1,
+      "message": "just uploaded for ref don\u0027t really want to ship, will just pull in the actual change when fairphone publishes sources",
+      "revId": "fb25ac46e279ffd2a567b76a22dd63abe93f3c69",
+      "serverId": "1ec6b3db-b2c1-4fa4-84a2-4c7efe89ba71"
+    }
+  ]
+}
